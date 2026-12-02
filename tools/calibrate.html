@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>game.com IPS калибровка</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --ink:#1d2330; --muted:#6b7280; --acc:#2563eb; --ok:#15803d; --bad:#b91c1c; --line:#d8dce3; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#14161b; --card:#1d2129; --ink:#e7e9ee; --muted:#9aa1ad; --acc:#60a5fa; --ok:#4ade80; --bad:#f87171; --line:#323845; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.4 system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+  .card h2 { font-size:15px; margin:0 0 12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  button { font:inherit; border:1px solid var(--line); background:var(--bg); color:var(--ink); border-radius:8px; padding:10px 14px; cursor:pointer; min-width:48px; }
+  button:hover { border-color:var(--acc); }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button:disabled { opacity:.4; cursor:default; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .pad { display:grid; grid-template-columns:repeat(3, 56px); gap:6px; }
+  .pad button { padding:12px 0; font-size:20px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:560px) { .grid2 { grid-template-columns:1fr; } }
+  .vals { font:600 18px/1.5 ui-monospace, monospace; }
+  .muted { color:var(--muted); font-size:14px; }
+  .status { font-size:14px; }
+  .status.ok { color:var(--ok); } .status.bad { color:var(--bad); }
+  label.step { display:inline-flex; gap:4px; align-items:center; margin-right:10px; }
+  .size-line { display:flex; align-items:center; gap:8px; margin:6px 0; }
+  .size-line span { width:110px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Калибровка экрана game.com</h1>
+  <p class="sub">Pico 2 по USB. Двигай и масштабируй картинку под окно, потом «Сохранить» — настройки запишутся в Pico.</p>
+
+  <div class="card">
+    <div class="row">
+      <button id="connect" class="primary">Подключить Pico</button>
+      <span id="status" class="status">не подключено</span>
+    </div>
+    <p class="muted" style="margin:10px 0 0">Нужен Chrome или Edge. В списке портов выбери Pico (обычно «Board CDC» / «Pico»).</p>
+  </div>
+
+  <div class="card">
+    <h2>Текущие значения</h2>
+    <div class="vals" id="vals">—</div>
+    <div class="muted" id="mm"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Положение</h2>
+      <div style="margin-bottom:10px">
+        <span class="muted">Шаг:</span>
+        <label class="step"><input type="radio" name="step" value="1" checked>1</label>
+        <label class="step"><input type="radio" name="step" value="5">5</label>
+        <label class="step"><input type="radio" name="step" value="10">10</label>
+      </div>
+      <div class="pad">
+        <span></span><button data-move="0,-1">↑</button><span></span>
+        <button data-move="-1,0">←</button><button id="center" title="По центру">◎</button><button data-move="1,0">→</button>
+        <span></span><button data-move="0,1">↓</button><span></span>
+      </div>
+      <p class="muted">Стрелки клавиатуры тоже работают, с Shift — шаг 10.</p>
+    </div>
+
+    <div class="card">
+      <h2>Размер</h2>
+      <div class="size-line"><span>Ширина</span><button data-size="w,-1">−</button><button data-size="w,1">+</button></div>
+      <div class="size-line"><span>Высота</span><button data-size="h,-1">−</button><button data-size="h,1">+</button></div>
+      <div class="size-line"><span>Обе (пропорц.)</span><button data-size="b,-1">−</button><button data-size="b,1">+</button></div>
+      <div class="row" style="margin-top:10px">
+        <button data-preset="300,240">300×240</button>
+        <button data-preset="300,260">300×260</button>
+        <button data-preset="200,160">1:1</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Вид</h2>
+    <div class="row" style="margin-bottom:10px">
+      <span class="muted" style="width:90px">Поворот:</span>
+      <button data-rot="0">0°</button><button data-rot="1">90°</button><button data-rot="2">180°</button><button data-rot="3">270°</button>
+    </div>
+    <div class="row">
+      <button id="tFrame">Рамка вокруг картинки</button>
+      <button id="tTest">Тестовая сетка</button>
+      <button id="tInv">Инверсия</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span class="muted" style="width:90px">Смешивание:</span>
+      <button data-blend="2">2 кадра</button><button data-blend="3">3 кадра</button><button data-blend="4">4 кадра</button>
+    </div>
+    <p class="muted">Смешивание: больше кадров — плавнее серые, но больше шлейф при движении. Тестовая сетка работает и без сигнала с консоли. Красный квадрат — левый верхний угол картинки.</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button id="save" class="primary">Сохранить в Pico</button>
+      <button id="defaults">Сбросить к стандартным</button>
+      <button id="bootsel">Режим прошивки (BOOTSEL)</button>
+      <span id="saveStatus" class="status"></span>
+    </div>
+  </div>
+</main>
+
+<script>
+let port = null, writer = null;
+let cfg = null;
+const $ = s => document.querySelector(s);
+const statusEl = $('#status');
+
+function setStatus(t, cls) { statusEl.textContent = t; statusEl.className = 'status ' + (cls || ''); }
+function step() { return +document.querySelector('input[name=step]:checked').value; }
+
+async function send(cmd) {
+  if (!writer) { setStatus('сначала подключи Pico', 'bad'); return; }
+  await writer.write(new TextEncoder().encode(cmd + '\n'));
+}
+
+function show() {
+  if (!cfg) return;
+  $('#vals').textContent = `X ${cfg.x}   Y ${cfg.y}   ${cfg.w} × ${cfg.h}   поворот ${cfg.r * 90}°`;
+  const pw = (cfg.r % 2 === 0) ? 0.22 : 0.21, ph = (cfg.r % 2 === 0) ? 0.21 : 0.22;
+  $('#mm').textContent = `≈ ${(cfg.w * pw).toFixed(1)} × ${(cfg.h * ph).toFixed(1)} мм на панели`;
+  $('#tFrame').classList.toggle('on', !!cfg.f);
+  $('#tTest').classList.toggle('on', !!cfg.t);
+  $('#tInv').classList.toggle('on', !!cfg.i);
+  document.querySelectorAll('[data-rot]').forEach(b => b.classList.toggle('on', +b.dataset.rot === cfg.r));
+  document.querySelectorAll('[data-blend]').forEach(b => b.classList.toggle('on', +b.dataset.blend === cfg.b));
+}
+
+function parseLine(line) {
+  line = line.trim();
+  if (line.startsWith('cfg ')) {
+    const o = {};
+    line.slice(4).split(' ').forEach(kv => { const [k, v] = kv.split('='); o[k] = +v; });
+    cfg = o; show();
+  } else if (line === 'saved') {
+    $('#saveStatus').textContent = 'сохранено'; $('#saveStatus').className = 'status ok';
+  } else if (line === 'save failed') {
+    $('#saveStatus').textContent = 'ошибка записи'; $('#saveStatus').className = 'status bad';
+  }
+}
+
+async function readLoop() {
+  const reader = port.readable.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value);
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) { parseLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
+    }
+  } catch (e) {
+    setStatus('связь потеряна: ' + e.message, 'bad');
+  } finally { reader.releaseLock(); }
+}
+
+$('#connect').onclick = async () => {
+  if (!('serial' in navigator)) { setStatus('браузер не умеет Web Serial — открой в Chrome', 'bad'); return; }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    writer = port.writable.getWriter();
+    setStatus('подключено', 'ok');
+    readLoop();
+    await send('g');
+  } catch (e) { setStatus('не удалось: ' + e.message, 'bad'); }
+};
+
+function move(dx, dy) {
+  if (!cfg) return;
+  const s = step();
+  if (dx) send('x ' + (cfg.x + dx * s));
+  if (dy) send('y ' + (cfg.y + dy * s));
+}
+document.querySelectorAll('[data-move]').forEach(b => b.onclick = () => { const [dx, dy] = b.dataset.move.split(',').map(Number); move(dx, dy); });
+$('#center').onclick = () => { if (cfg) { send('x ' + Math.round((320 - cfg.w) / 2)); send('y ' + Math.round((320 - cfg.h) / 2)); } };
+
+document.querySelectorAll('[data-size]').forEach(b => b.onclick = async () => {
+  if (!cfg) return;
+  const [k, d] = b.dataset.size.split(','); const s = step() * +d;
+  if (k === 'w') send('w ' + (cfg.w + s));
+  else if (k === 'h') send('h ' + (cfg.h + s));
+  else { const nw = cfg.w + s; await send('w ' + nw); await send('h ' + Math.round(nw * cfg.h / cfg.w)); }
+});
+document.querySelectorAll('[data-preset]').forEach(b => b.onclick = async () => {
+  const [w, h] = b.dataset.preset.split(',').map(Number);
+  await send('w ' + w); await send('h ' + h);
+  await send('x ' + Math.round((320 - w) / 2)); await send('y ' + Math.round((320 - h) / 2));
+});
+document.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => send('r ' + b.dataset.rot));
+document.querySelectorAll('[data-blend]').forEach(b => b.onclick = () => send('b ' + b.dataset.blend));
+$('#tFrame').onclick = () => cfg && send('f ' + (cfg.f ? 0 : 1));
+$('#tTest').onclick  = () => cfg && send('t ' + (cfg.t ? 0 : 1));
+$('#tInv').onclick   = () => cfg && send('i ' + (cfg.i ? 0 : 1));
+$('#save').onclick = () => { $('#saveStatus').textContent = 'сохраняю…'; $('#saveStatus').className = 'status'; send('s'); };
+$('#defaults').onclick = () => send('d');
+$('#bootsel').onclick = () => { if (confirm('Перевести Pico в режим прошивки? Появится диск RP2350.')) { send('B'); setStatus('Pico в режиме прошивки — перетащи .uf2 на диск RP2350', 'ok'); } };
+
+document.addEventListener('keydown', e => {
+  const map = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  if (!map[e.key] || !cfg) return;
+  e.preventDefault();
+  const m = e.shiftKey ? 10 : step();
+  const [dx, dy] = map[e.key];
+  if (dx) send('x ' + (cfg.x + dx * m));
+  if (dy) send('y ' + (cfg.y + dy * m));
+});
+</script>
+</body>
+</html>

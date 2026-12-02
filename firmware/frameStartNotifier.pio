@@ -1,0 +1,24 @@
+; Signals the CPU that a full frame is in the raw buffer (from zwenergy/game.video).
+.program frameStartNotifier
+    pull block
+.wrap_target
+    mov x, osr
+    wait 0 gpio 21
+    wait 1 gpio 21
+waitState:
+    wait 1 gpio 20
+    wait 0 gpio 20
+    jmp x-- waitState
+    nop [16]
+    push
+.wrap
+
+% c-sdk {
+static inline void frameStartNotifier_program_init(PIO pio, uint sm, uint offset) {
+    pio_sm_config c = frameStartNotifier_program_get_default_config(offset);
+    pio_gpio_init(pio, 21);
+    pio_sm_set_consecutive_pindirs(pio, sm, 21, 1, false);
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
+%}

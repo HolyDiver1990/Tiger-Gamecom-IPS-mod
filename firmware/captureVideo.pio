@@ -1,0 +1,22 @@
+; game.com LCD capture (from zwenergy/game.video), moved to GP16..GP21:
+; DAT0..DAT3 = GP16..GP19, DCLK = GP20, VSYNC = GP21.
+.program captureVideo
+.wrap_target
+    wait 1 gpio 20      ; DCLK high
+    wait 0 gpio 20      ; falling edge
+    in pins, 4          ; DAT0..DAT3, autopush every 32 bits (8 samples)
+.wrap
+
+% c-sdk {
+static inline void captureVideo_program_init(PIO pio, uint sm, uint offset, uint d0Pin) {
+    pio_sm_config c = captureVideo_program_get_default_config(offset);
+    for (uint p = d0Pin; p < d0Pin + 5; p++) pio_gpio_init(pio, p);
+    pio_sm_set_consecutive_pindirs(pio, sm, d0Pin, 5, false);
+    sm_config_set_in_pins(&c, d0Pin);
+    sm_config_set_in_pin_count(&c, 4);
+    sm_config_set_in_shift(&c, true, true, 32);
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_RX);
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
+%}
